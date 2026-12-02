@@ -11,6 +11,8 @@ from datetime import datetime
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+# On the cluster Java 25 comes from this image; without it, java on PATH
+JAVA_IMAGE = REPO_ROOT / "openjdk25.sif"
 
 
 def timestamp(suffix):
@@ -34,7 +36,10 @@ def list_output_dirs(path):
 
 
 def run_java(args, cwd):
-    subprocess.run(["java", "-jar", "multirun.jar", *args], cwd=cwd, check=True)
+    java = ["java"]
+    if JAVA_IMAGE.is_file():
+        java = ["apptainer", "run", "--bind", str(cwd.resolve()), str(JAVA_IMAGE)]
+    subprocess.run([*java, "-jar", "multirun.jar", *args], cwd=cwd, check=True)
 
 
 def main():
