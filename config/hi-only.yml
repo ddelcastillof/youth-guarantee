@@ -1,10 +1,34 @@
-model_args:
-  supportedEmployment: false
-  MHpolicyCohort: true
-  MHpolicyCohortStartYear: 2021
-  policyCohortMcsShock: 1.2
+# Youth Guarantee multi-run configuration file.
+
+# ── Top-level run arguments ───────────────────────────────────────────────────
+
+maxNumberOfRuns: 1       
+executeWithGui: false     
+randomSeed: 606          
+startYear: 2023           
+endYear: 2035             
+popSize: 1000000            
+
+# ── intervention_args: Modifications to run scenarios ───────────────────────────────────────
+# Baseline is running the model without any modifications.
+
+intervention_args:
+  neetStartYear: 2026
+  neetReturnToWork: false   # main + ancillary modules: no forced full-time employment in baseline scenario
+  neetMcsShock: true       # mental-health module: no CBT in baseline scenario
+  neetMcsShockSize: 1.5       # no SF-12 MCS points added in this scenario
 
 collector_args:
-  persistPersons: true
-  persistBenefitUnits: true
-  persistHouseholds: true
+    exportToCSV: true                  # write outputs to CSV files under output/<run>/csv/
+    persistPersons: true               # write one row per person per year (large files)
+    persistBenefitUnits: true          # write one row per benefit unit per year (large files)
+    persistHouseholds: true            # write one row per household per year (large files)
+    dataDumpStartTime: 0              # first year to write output (0 = startYear)
+    dataDumpTimePeriod: 1.0            # output frequency in years (1.0 = every year)
+    
+# ── parameter_args: file paths and global flags ───────────────────────────────
+parameter_args:
+  includeYears:
+    - 2023
+    - 2024
+    - 2025
