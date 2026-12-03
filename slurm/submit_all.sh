@@ -77,6 +77,7 @@ stage_summarise() {
         to=$results/$run/csv
         [[ -f $from/Person.csv ]] || continue
 
+        mkdir -p "$to"
         cp "$from/Person.csv" "$to/"
         # Only written in runs where the NEET programme selected someone
         if [[ -f $from/NeetInterventionParticipants.csv ]]; then
@@ -89,6 +90,10 @@ stage_summarise() {
 
 submit() {
     (( $# )) || set -- "${SCENARIOS[@]}"
+
+    # #SBATCH --output=logs/%x-%j.out fails the job if this is missing
+    mkdir -p logs
+
     local scenario run_id sum_id prev_run=""
     for scenario in "$@"; do
         run_id=$(sbatch --parsable ${prev_run:+--dependency=afterok:$prev_run} \
@@ -114,6 +119,7 @@ download() {
 
     local scenario file
     for scenario in "$@"; do
+        mkdir -p "data/simpaths_output/$scenario"
         # unemployment_18_24.csv is the primary outcome src/02_outputs_sum.py writes
         for file in unemployment_18_24.csv simpaths_config.yml; do
             echo "Fetching $scenario/$file"
@@ -145,6 +151,8 @@ fi
 
 SELF=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")
 cd "$(dirname "$SELF")/.."
+# sbatch runs a spooled copy outside the repo: jobs submitted from there cannot write logs/ and fail with no log
+[[ -f slurm/submit_all.sh ]] || { echo "Run ./slurm/submit_all.sh on a login node, not with sbatch" >&2; exit 1; }
 
 case ${1:-} in
     --download) shift; download "$@" ;;

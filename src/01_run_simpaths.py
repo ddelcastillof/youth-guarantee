@@ -67,6 +67,7 @@ def main():
     db_files = [simpaths_input_path / name for name in ("input.mv.db", "input.mv.db.lock")]
 
     results_path = REPO_ROOT / "data" / "simpaths_output" / scenario
+    results_path.mkdir(parents=True, exist_ok=True)
 
     # multirun.jar only reads configs from its own config folder, the folder is always shipped with the machinery
     shutil.copy(config_path, simpaths_path / "config" / config_path.name)
