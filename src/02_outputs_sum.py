@@ -11,7 +11,7 @@ import pandas as pd
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
-# The ages NeetInterventionManager selects participants from
+# The ages the intervention selects participants from
 MIN_AGE, MAX_AGE = 18, 24
 LABOUR_FORCE = ["EmployedOrSelfEmployed", "NotEmployed"]
 MODULES = {"MAIN": "n_main", "ANCILLARY": "n_ancillary"}
@@ -27,14 +27,12 @@ output_dirs = (results_path / "output_dirs.txt").read_text().splitlines()
 rates = []
 
 for output_dir in output_dirs:
-    # The summarise stage copies each run next to the manifest, so resolving by
-    # name works on the cluster and on a machine the results were copied to
+    # Setting out outputs dir
     run_dir = results_path / Path(output_dir).name
     person_path = run_dir / "csv" / "Person.csv"
     if not person_path.is_file():
         sys.exit(f"Person.csv not found at {person_path}")
-    # Multirun folders are <timestamp>_<seed>_<run>; single runs are <timestamp>
-    # only and always use singlerun.jar's fixed seed, so every scenario pairs up
+    # Multirun folders are <timestamp>_<seed>_<run>. Single runs are <timestamp>
     name_parts = run_dir.name.split("_")
     seed = name_parts[1] if len(name_parts) > 1 else "606"
     print(f"Reading output directory {run_dir} assuming seed is {seed}")
@@ -52,7 +50,7 @@ for output_dir in output_dirs:
         .agg(n_labour_force=("unemployed", "size"), n_unemployed=("unemployed", "sum"))
     )
 
-    # SimPaths only writes it in years it selected someone, so it is missing if it never did
+    # SimPaths only writes it in years it selected someone, so it is missing if it never selected the person
     participants_path = run_dir / "csv" / "NeetInterventionParticipants.csv"
     participants = (
         pd.read_csv(participants_path, usecols=["year", "module"])
