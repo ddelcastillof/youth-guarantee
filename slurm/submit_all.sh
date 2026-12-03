@@ -90,10 +90,6 @@ stage_summarise() {
 
 submit() {
     (( $# )) || set -- "${SCENARIOS[@]}"
-
-    # #SBATCH --output=logs/%x-%j.out fails the job if this is missing
-    mkdir -p logs
-
     local scenario run_id sum_id prev_run=""
     for scenario in "$@"; do
         run_id=$(sbatch --parsable ${prev_run:+--dependency=afterok:$prev_run} \
