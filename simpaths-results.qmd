@@ -17,42 +17,49 @@ here::i_am("simpaths-results.qmd")
 ```
 
 ```{r data}
-levels_raw <- fread(here::here("data/simpaths_output/cohort_levels.csv"))
-effects_raw <- fread(here::here("data/simpaths_output/cohort_effects.csv"))
+scenarios <- c("baseline", "youth-guarantee", "hi-only", "both-scenarios")
+scenario_files <- \(file) here::here("data/simpaths_output", scenarios, file)
+
+# One file per scenario, written by src/02_outputs_sum.py
+rates <- scenario_files("unemployment_18_24.csv") |>
+  map(fread) |>
+  rbindlist()
+rates[, scenario := factor(scenario, levels = scenarios)]
+
+# Scenarios share seeds, so each run is compared with the baseline run of the same seed and run number
+rate_changes <- merge(
+  rates[scenario != "baseline"],
+  rates[scenario == "baseline", .(seed, run, time, base_rate = unemp_rate)],
+  by = c("seed", "run", "time")
+)[, unemp_rate := unemp_rate - base_rate]
+
+# The copy of config/<scenario>.yml kept with the results; population, seed and years come from slurm/submit_all.sh
+config <- scenario_files("simpaths_config.yml") |>
+  map(\(path) yaml::read_yaml(path, readLines.warn = FALSE)$intervention_args) |>
+  rbindlist()
 ```
 
 ```{r summary-data}
-summary_vars <- c(
-    "emp_rate",
-    "mean_mcs",
-    "mean_mcscase45",
-    "mean_mhcase",
-    "placed_rate",
-    "elig_rate",
-    "uc_rate"
-)
-
 # Median and 95% interval across runs; with a single run the interval collapses to the line
-summarise_runs <- function(x) x[, c(
-    list(runs = .N, n = median(n)),
-    map(.SD, \(v) median(v, na.rm = TRUE)) |> setNames(summary_vars),
-    map(.SD, \(v) quantile(v, probs = 0.025, na.rm = TRUE)) |> setNames(paste0(summary_vars, "_l")),
-    map(.SD, \(v) quantile(v, probs = 0.975, na.rm = TRUE)) |> setNames(paste0(summary_vars, "_u"))
+summarise_runs <- function(x, vars) x[, c(
+    list(runs = .N),
+    map(.SD, median),
+    map(.SD, \(v) quantile(v, probs = 0.025)) |> setNames(paste0(vars, "_l")),
+    map(.SD, \(v) quantile(v, probs = 0.975)) |> setNames(paste0(vars, "_u"))
 ),
-    by = c("scenario", "timescale", "t"),
-    .SDcols = summary_vars
+    by = c("scenario", "time"),
+    .SDcols = vars
 ]
 
-data <- summarise_runs(levels_raw)
-effects <- summarise_runs(effects_raw)
+data <- summarise_runs(rates, c("unemp_rate", "n_main", "n_ancillary"))
+effects <- summarise_runs(rate_changes, "unemp_rate")
+
+# Years in which SimPaths selected anyone for the programme
+programme_years <- range(rates[n_main + n_ancillary > 0, time])
 ```
 
 ```{r plot-layers}
-scenarios <- sort(unique(levels_raw$scenario))
-scenario_colours <- setNames(
-  scales::brewer_pal(palette = "Set1")(max(3, length(scenarios)))[seq_along(scenarios)],
-  scenarios
-)
+scenario_colours <- setNames(scales::brewer_pal(palette = "Set1")(length(scenarios)), scenarios)
 
 common_layers <- list(
   geom_line(aes(color = scenario, linetype = scenario)),
@@ -60,206 +67,97 @@ common_layers <- list(
   geom_ribbon(aes(fill = scenario), alpha = 0.05),
   scale_color_manual(values = scenario_colours),
   scale_fill_manual(values = scenario_colours),
-  scale_shape_manual(values = setNames(rep_len(c(16, 17, 15, 3), length(scenarios)), scenarios)),
-  scale_linetype_manual(values = setNames(rep_len(c("solid", "dashed", "dotted", "dotdash"), length(scenarios)), scenarios)),
+  scale_shape_manual(values = setNames(c(16, 17, 15, 3), scenarios)),
+  scale_linetype_manual(values = setNames(c("solid", "dashed", "dotted", "dotdash"), scenarios)),
   scale_x_continuous(breaks = scales::breaks_pretty()),
+  labs(x = "Year"),
   theme_pubr()
 )
 
-# k = 0 is the first year a person is eligible in baseline
-since_eligible_layers <- list(
-  geom_vline(xintercept = -0.5, linetype = "dotted"),
-  labs(x = "Years since first eligible")
+# Shades the programme years; add it before common_layers so it sits under the lines
+programme_layer <- annotate(
+  "rect",
+  xmin = programme_years[1] - 0.5, xmax = programme_years[2] + 0.5,
+  ymin = -Inf, ymax = Inf,
+  alpha = 0.08
 )
 
 # Effects in percentage points; no fixed accuracy, so neighbouring breaks never share a label
 label_pp <- scales::label_number(scale = 100, suffix = " pp")
 ```
 
-# Cohort
+# Run
 
-The cohort includes individuals eligible for supported employment at any point in 2021–2026 of the baseline run, followed from the year before they are first eligible.
+`r rates[scenario == "baseline", uniqueN(paste(seed, run))]` run(s) per scenario with seed(s) `r paste(unique(rates$seed), collapse = ", ")`, simulated `r min(rates$time)`–`r max(rates$time)`.
+SimPaths selected programme participants in `r programme_years[1]`–`r programme_years[2]`, shaded in the figures.
+Baseline also selects participants but does not treat them.
 
-```{r cohort-size}
-#| eval: false
-#| include: false
-#| echo: false
-data[scenario == "baseline" & timescale == "since_eligible", .(
-  `Years since first eligible` = t,
-  `People followed` = n
+```{r scenarios}
+config[, .(
+  Scenario = scenarios,
+  `Return-to-work modules` = fifelse(neetReturnToWork, "Yes", "No"),
+  `MCS boost (SF-12 points)` = fifelse(neetMcsShock, neetMcsShockSize, 0)
 )] |>
   knitr::kable()
 ```
 
-# Levels by years since first eligible
+# Unemployment rate among 18–24 year olds
 
-## Employment rate
+Unemployed share of people aged 18–24 whose labour status (`labC4`) is employed or not employed.
 
-```{r levels-employment}
+```{r levels-unemployment}
 #| fig-width: 6
 #| fig-height: 4
-data[timescale == "since_eligible"] |>
+data |>
   ggplot() +
-  aes(x = t, y = emp_rate, ymin = emp_rate_l, ymax = emp_rate_u) +
-  labs(title = "Employment rate in the cohort", y = "Employment rate") +
-  scale_y_continuous(labels = scales::label_percent()) +
-  common_layers +
-  since_eligible_layers
-```
-
-## Average MCS
-
-```{r levels-mcs}
-#| fig-width: 6
-#| fig-height: 4
-data[timescale == "since_eligible"] |>
-  ggplot() +
-  aes(x = t, y = mean_mcs, ymin = mean_mcs_l, ymax = mean_mcs_u) +
-  labs(title = "Mean MCS in the cohort", y = "Mean MCS score (0-100)") +
-  scale_y_continuous(labels = scales::label_number()) +
-  common_layers +
-  since_eligible_layers
-```
-
-## MCS caseness
-
-```{r levels-mcs-caseness}
-#| fig-width: 6
-#| fig-height: 4
-data[timescale == "since_eligible"] |>
-  ggplot() +
-  aes(x = t, y = mean_mcscase45, ymin = mean_mcscase45_l, ymax = mean_mcscase45_u) +
-  labs(title = "Prevalence of MCS caseness (MCS < 45) in the cohort", y = "Prevalence") +
-  scale_y_continuous(labels = scales::label_percent()) +
-  common_layers +
-  since_eligible_layers
-```
-
-# Change relative to baseline by years since first eligible
-
-## Employment rate
-
-```{r effects-employment}
-#| fig-width: 6
-#| fig-height: 4
-effects[timescale == "since_eligible"] |>
-  ggplot() +
-  aes(x = t, y = emp_rate, ymin = emp_rate_l, ymax = emp_rate_u) +
-  geom_hline(yintercept = 0, linetype = "dashed") +
-  labs(title = "Change in employment rate", y = "Difference from baseline
-(percentage points)") +
-  scale_y_continuous(labels = label_pp) +
-  common_layers +
-  since_eligible_layers
-```
-
-## Average MCS
-
-```{r effects-mcs}
-#| fig-width: 6
-#| fig-height: 4
-effects[timescale == "since_eligible"] |>
-  ggplot() +
-  aes(x = t, y = mean_mcs, ymin = mean_mcs_l, ymax = mean_mcs_u) +
-  geom_hline(yintercept = 0, linetype = "dashed") +
-  labs(title = "Change in mean MCS", y = "Difference from baseline (MCS points)") +
-  scale_y_continuous(labels = scales::label_number()) +
-  common_layers +
-  since_eligible_layers
-```
-
-## MCS caseness
-
-```{r effects-mcs-caseness}
-#| fig-width: 6
-#| fig-height: 4
-effects[timescale == "since_eligible"] |>
-  ggplot() +
-  aes(x = t, y = mean_mcscase45, ymin = mean_mcscase45_l, ymax = mean_mcscase45_u) +
-  geom_hline(yintercept = 0, linetype = "dashed") +
-  labs(title = "Change in MCS caseness (MCS < 45)", y = "Difference from baseline
-(percentage points)") +
-  scale_y_continuous(labels = label_pp) +
-  common_layers +
-  since_eligible_layers
-```
-
-# Change relative to baseline in 2026
-
-People who have been eligible by 2026, in 2026.
-
-```{r change-mcs}
-#| fig-width: 5
-#| fig-height: 3
-effects |>
-  _[timescale == "calendar"] |>
-  _[t == 2026] |>
-  ggplot() +
-  aes(x = mean_mcscase45, xmin = mean_mcscase45_l, xmax = mean_mcscase45_u, y = scenario) +
-  geom_pointrange() +
-  geom_vline(xintercept = 0, linetype = "dashed") +
-  labs(x = "Change in MCS caseness
-(percentage points)", y = NULL) +
-  scale_x_continuous(labels = label_pp) +
-  theme_pubr()
-```
-
-```{r change-empl}
-#| fig-width: 5
-#| fig-height: 3
-effects |>
-  _[timescale == "calendar"] |>
-  _[t == 2026] |>
-  ggplot() +
-  aes(x = emp_rate, xmin = emp_rate_l, xmax = emp_rate_u, y = scenario) +
-  geom_pointrange() +
-  geom_vline(xintercept = 0, linetype = "dashed") +
-  labs(x = "Change in employment rate
-(percentage points)", y = NULL) +
-  scale_x_continuous(labels = label_pp) +
-  theme_pubr()
-```
-
-```{r reach}
-#| fig-width: 6
-#| fig-height: 4
-#| include: false
-#| eval: false
-#| echo: false
-
-# Share of the cohort placed by the programme, and share eligible under each scenario's own run. SimPaths draws UC receipt from its global random number generator, so eligibility, and with it who gets placed, is reshuffled between runs; a placement rate well below the eligible rate in baseline dilutes the youth guarantee effects above.
-
-data[timescale == "since_eligible" & scenario != "baseline"] |>
-  melt(
-    id.vars = c("scenario", "t"),
-    measure.vars = c("placed_rate", "elig_rate"),
-    variable.name = "measure"
-  ) |>
-  _[, measure := fifelse(measure == "placed_rate", "Placed", "Eligible in own run")] |>
-  ggplot() +
-  aes(x = t, y = value, color = scenario, linetype = measure) +
-  geom_line() +
-  geom_point() +
-  labs(title = "Programme reach in the cohort", y = "Share of cohort", linetype = NULL) +
-  scale_color_manual(values = scenario_colours) +
-  scale_x_continuous(breaks = scales::breaks_pretty()) +
-  scale_y_continuous(labels = scales::label_percent()) +
-  theme_pubr() +
-  theme(legend.box = "vertical") +
-  since_eligible_layers
-```
-
-# UC receipt by calendar year
-
-How UC benefits (`yBenUCReceivedFlag`) move across those who are eligible for the intervention each year.
-
-```{r uc-rate}
-#| fig-width: 6
-#| fig-height: 4
-data[timescale == "calendar"] |>
-  ggplot() +
-  aes(x = t, y = uc_rate, ymin = uc_rate_l, ymax = uc_rate_u) +
-  labs(title = "UC receipt in the cohort", x = "Year", y = "Share receiving UC") +
+  aes(x = time, y = unemp_rate, ymin = unemp_rate_l, ymax = unemp_rate_u) +
+  programme_layer +
+  labs(title = "Unemployment rate, ages 18–24", y = "Unemployment rate") +
   scale_y_continuous(labels = scales::label_percent()) +
   common_layers
+```
+
+# Change relative to baseline
+
+With a single run, year-to-year changes mix the programme effect with simulation noise.
+
+```{r effects-unemployment}
+#| fig-width: 6
+#| fig-height: 4
+effects |>
+  ggplot() +
+  aes(x = time, y = unemp_rate, ymin = unemp_rate_l, ymax = unemp_rate_u) +
+  programme_layer +
+  geom_hline(yintercept = 0, linetype = "dashed") +
+  labs(title = "Change in unemployment rate, ages 18–24", y = "Difference from baseline
+(percentage points)") +
+  scale_y_continuous(labels = label_pp) +
+  common_layers
+```
+
+```{r rates-table}
+# The numbers behind both figures
+merge(
+  data[, .(scenario, Year = time, rate = scales::label_percent(accuracy = 0.1)(unemp_rate))],
+  effects[, .(scenario, Year = time, change = scales::label_number(accuracy = 0.1, scale = 100, style_negative = "minus", style_positive = "plus")(unemp_rate))],
+  by = c("scenario", "Year"),
+  all.x = TRUE
+)[, cell := fifelse(is.na(change), rate, sprintf("%s (%s pp)", rate, change))] |>
+  dcast(Year ~ scenario, value.var = "cell") |>
+  knitr::kable(caption = "Unemployment rate, ages 18–24, with the change from baseline in brackets")
+```
+
+# Participants selected
+
+Median number of people SimPaths selected each year, as main + ancillary module.
+
+```{r participants}
+data[time %between% programme_years, .(
+  scenario,
+  time,
+  selected = sprintf("%g + %g", n_main, n_ancillary)
+)] |>
+  dcast(scenario ~ time, value.var = "selected") |>
+  setnames("scenario", "Scenario") |>
+  knitr::kable()
 ```
