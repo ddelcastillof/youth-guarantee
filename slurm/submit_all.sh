@@ -1,7 +1,7 @@
 #!/bin/bash
 #SBATCH --account=none
-#SBATCH --mem=32GB
-#SBATCH --time=06:00:00
+#SBATCH --mem=8GB
+#SBATCH --time=2-12:00:00
 #SBATCH --output=logs/%x-%j.out
 #SBATCH --error=logs/%x-%j.err
 #SBATCH --nodes=1
@@ -33,10 +33,10 @@ SCENARIOS=(baseline youth-guarantee hi-only both-scenarios)
 export SIMPATHS_PATH=${SIMPATHS_PATH:-../simpaths-hehta}
 export FIRST_YEAR=2023
 export LAST_YEAR=2033
-export POPULATION=50000
+export POPULATION=500000
 export STARTING_SEED=420
-export RUNS_PER_BATCH=1
-export BATCHES=1
+export RUNS_PER_BATCH=20
+export BATCHES=10
 
 HPC_LOGIN=dd198b@lochan.hpc.gla.ac.uk
 HPC_REPO=/mnt/home/dd198b/src/neets
@@ -97,7 +97,7 @@ submit() {
     local scenario run_id sum_id prev_run=""
     for scenario in "$@"; do
         run_id=$(sbatch --parsable ${prev_run:+--dependency=afterok:$prev_run} \
-            -J "run_$scenario" --time=2-00:00:00 --mem=8G \
+            -J "run_$scenario" --time=2-00:00:00 --mem=32G \
             "$SELF" --stage run "$scenario")
 
         sum_id=$(sbatch --parsable --dependency=afterok:"$run_id" \
