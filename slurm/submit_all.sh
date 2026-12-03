@@ -77,7 +77,6 @@ stage_summarise() {
         to=$results/$run/csv
         [[ -f $from/Person.csv ]] || continue
 
-        mkdir -p "$to"
         cp "$from/Person.csv" "$to/"
         # Only written in runs where the NEET programme selected someone
         if [[ -f $from/NeetInterventionParticipants.csv ]]; then
@@ -115,7 +114,6 @@ download() {
 
     local scenario file
     for scenario in "$@"; do
-        mkdir -p "data/simpaths_output/$scenario"
         # unemployment_18_24.csv is the primary outcome src/02_outputs_sum.py writes
         for file in unemployment_18_24.csv simpaths_config.yml; do
             echo "Fetching $scenario/$file"
