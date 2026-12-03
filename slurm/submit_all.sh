@@ -28,7 +28,7 @@ set -euo pipefail
 # Run in this order:
 SCENARIOS=(baseline youth-guarantee hi-only both-scenarios)
 
-export SIMPATHS_PATH=${SIMPATHS_PATH:-../MySimPaths}
+export SIMPATHS_PATH=${SIMPATHS_PATH:-../simpaths-hehta}
 export FIRST_YEAR=2023
 export LAST_YEAR=2033
 export POPULATION=50000
@@ -37,7 +37,7 @@ export RUNS_PER_BATCH=1
 export BATCHES=1
 
 HPC_LOGIN=dd198b@lochan.hpc.gla.ac.uk
-HPC_REPO=/mnt/home/dd198b/src/youth-guarantee
+HPC_REPO=/mnt/home/dd198b/src/neets
 
 activate_env() {
     # module and the conda activation hooks are not written for set -eu
