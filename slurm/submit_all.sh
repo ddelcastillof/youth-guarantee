@@ -1,5 +1,7 @@
 #!/bin/bash
 #SBATCH --account=none
+#SBATCH --mem=32GB
+#SBATCH --time=06:00:00
 #SBATCH --output=logs/%x-%j.out
 #SBATCH --error=logs/%x-%j.err
 #SBATCH --nodes=1
