@@ -33,10 +33,10 @@ SCENARIOS=(baseline youth-guarantee hi-only both-scenarios)
 export SIMPATHS_PATH=${SIMPATHS_PATH:-../simpaths-hehta}
 export FIRST_YEAR=2023
 export LAST_YEAR=2033
-export POPULATION=500000
+export POPULATION=100000
 export STARTING_SEED=100
-export RUNS_PER_BATCH=20
-export BATCHES=100
+export RUNS_PER_BATCH=10
+export BATCHES=10
 
 HPC_LOGIN=dd198b@lochan.hpc.gla.ac.uk
 HPC_REPO=/mnt/home/dd198b/src/neets
