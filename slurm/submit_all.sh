@@ -27,6 +27,8 @@
 #
 # %1 lets one run go at a time, in index order, because runs share $SIMPATHS_PATH.
 # A failed run does not stop the ones after it; only its own summary never starts.
+# Every summary after baseline's also reads baseline's copied CSVs, so a failed
+# baseline makes them fail too.
 
 set -euo pipefail
 
@@ -123,11 +125,14 @@ submit() {
 download() {
     (( $# )) || set -- "${SCENARIOS[@]}"
 
-    local scenario file
+    local scenario file files
     for scenario in "$@"; do
         mkdir -p "data/simpaths_output/$scenario"
-        # unemployment_18_24.csv is the primary outcome src/02_outputs_sum.py writes
-        for file in unemployment_18_24.csv simpaths_config.yml; do
+        # unemployment_18_24.csv and participant_effects.csv are the outcomes src/02_outputs_sum.py writes;
+        # baseline is what participants are compared with, so it has no participant_effects.csv
+        files=(unemployment_18_24.csv simpaths_config.yml)
+        [[ $scenario == baseline ]] || files+=(participant_effects.csv)
+        for file in "${files[@]}"; do
             echo "Fetching $scenario/$file"
             scp "$HPC_LOGIN:$HPC_REPO/data/simpaths_output/$scenario/$file" \
                 "data/simpaths_output/$scenario/$file"
