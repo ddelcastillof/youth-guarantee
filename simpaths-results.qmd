@@ -69,7 +69,7 @@ common_layers <- list(
   scale_fill_manual(values = scenario_colours),
   scale_shape_manual(values = setNames(c(16, 17, 15, 3), scenarios)),
   scale_linetype_manual(values = setNames(c("solid", "dashed", "dotted", "dotdash"), scenarios)),
-  scale_x_continuous(breaks = scales::breaks_pretty()),
+  scale_x_continuous(breaks = scales::breaks_width(1)),
   labs(x = "Year"),
   theme_pubr()
 )
@@ -83,7 +83,7 @@ programme_layer <- annotate(
 )
 
 # Effects in percentage points; no fixed accuracy, so neighbouring breaks never share a label
-label_pp <- scales::label_number(scale = 100, suffix = " pp")
+label_pp <- scales::label_number(scale = 100, suffix = " pp", drop0trailing = TRUE)
 ```
 
 # Run
@@ -106,15 +106,16 @@ config[, .(
 Unemployed share of people aged 18–24 whose labour status (`labC4`) is employed or not employed.
 
 ```{r levels-unemployment}
-#| fig-width: 6
-#| fig-height: 4
+#| fig-width: 10
+#| fig-height: 6
 data |>
   ggplot() +
   aes(x = time, y = unemp_rate, ymin = unemp_rate_l, ymax = unemp_rate_u) +
   programme_layer +
   labs(title = "Unemployment rate, ages 18–24", y = "Unemployment rate") +
-  scale_y_continuous(labels = scales::label_percent()) +
-  common_layers
+  scale_y_continuous(labels = scales::label_percent(drop0trailing = TRUE), breaks = scales::breaks_width(0.01)) +
+  common_layers +
+  coord_cartesian(ylim = c(0.15, 0.27))
 ```
 
 # Change relative to baseline
@@ -122,8 +123,8 @@ data |>
 With a single run, year-to-year changes mix the programme effect with simulation noise.
 
 ```{r effects-unemployment}
-#| fig-width: 6
-#| fig-height: 4
+#| fig-width: 10
+#| fig-height: 6
 effects |>
   ggplot() +
   aes(x = time, y = unemp_rate, ymin = unemp_rate_l, ymax = unemp_rate_u) +
@@ -132,7 +133,8 @@ effects |>
   labs(title = "Change in unemployment rate, ages 18–24", y = "Difference from baseline
 (percentage points)") +
   scale_y_continuous(labels = label_pp) +
-  common_layers
+  common_layers +
+  coord_cartesian(ylim = c(-0.0125, 0.005))
 ```
 
 ```{r rates-table}
