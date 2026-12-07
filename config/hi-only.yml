@@ -7,7 +7,7 @@ executeWithGui: false
 randomSeed: 606          
 startYear: 2023           
 endYear: 2035             
-popSize: 1000000            
+popSize: 50000            
 
 # ── intervention_args: Modifications to run scenarios ───────────────────────────────────────
 # Baseline is running the model without any modifications.
