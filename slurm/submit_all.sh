@@ -2,14 +2,14 @@
 #SBATCH --account=none
 #SBATCH --mem=8GB
 #SBATCH --time=2-12:00:00
-#SBATCH --output=logs/%x-%j.out
-#SBATCH --error=logs/%x-%j.err
+#SBATCH --output=logs/%x-%A_%a.out
+#SBATCH --error=logs/%x-%A_%a.err
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=2
 #SBATCH --ntasks-per-node=1
 #SBATCH --mail-user=darwin.delcastillofernandez@glasgow.ac.uk
-#SBATCH --mail-type=ALL
+#SBATCH --mail-type=ALL,ARRAY_TASKS
 
 # The whole SimPaths pipeline in one file.
 #
@@ -17,13 +17,16 @@
 #        ./slurm/submit_all.sh hi-only               # just the ones named
 #        ./slurm/submit_all.sh --stage summarise X   # one stage in place, e.g. to re-summarise
 # 
-# Pipeline schema:
+# Pipeline schema: one job array per stage; task N runs the Nth scenario
 #
-#   run(A) --afterok--> run(B) --afterok--> run(C)
-#     |                   |                   |
-#  afterok             afterok             afterok
-#     v                   v                   v
-#  summarise(A)       summarise(B)       summarise(C)
+#   run_1(A) ---%1---> run_2(B) ---%1---> run_3(C)
+#     |                  |                  |
+#  aftercorr          aftercorr          aftercorr
+#     v                  v                  v
+#  summarise_1(A)     summarise_2(B)     summarise_3(C)
+#
+# %1 lets one run go at a time, in index order, because runs share $SIMPATHS_PATH.
+# A failed run does not stop the ones after it; only its own summary never starts.
 
 set -euo pipefail
 
@@ -91,27 +94,30 @@ stage_summarise() {
 submit() {
     (( $# )) || set -- "${SCENARIOS[@]}"
 
-    # #SBATCH --output=logs/%x-%j.out fails the job if this is missing
+    # #SBATCH --output=logs/%x-%A_%a.out fails the job if this is missing
     mkdir -p logs
 
-    local scenario run_id sum_id prev_run=""
+    # Runs share $SIMPATHS_PATH, so these queue behind any runs left from an earlier call
+    local queued run_id sum_id scenario i=0
+    queued=$(squeue --noheader --user="$USER" --name=run --format=%F | sort -u | paste -sd: -)
+
+    run_id=$(sbatch --parsable ${queued:+--dependency=afterany:$queued} --array="1-$#%1" \
+        -J run --time=2-00:00:00 --mem=32G \
+        "$SELF" --stage run "$@")
+
+    sum_id=$(sbatch --parsable --array="1-$#" --dependency=aftercorr:"$run_id" \
+        -J sum --time=01:00:00 --mem=4G \
+        "$SELF" --stage summarise "$@")
+
     for scenario in "$@"; do
-        run_id=$(sbatch --parsable ${prev_run:+--dependency=afterok:$prev_run} \
-            -J "run_$scenario" --time=2-00:00:00 --mem=32G \
-            "$SELF" --stage run "$scenario")
-
-        sum_id=$(sbatch --parsable --dependency=afterok:"$run_id" \
-            -J "sum_$scenario" --time=01:00:00 --mem=4G \
-            "$SELF" --stage summarise "$scenario")
-
-        printf '%-16s run=%-10s summarise=%s\n' "$scenario" "$run_id" "$sum_id"
-        prev_run=$run_id
+        i=$((i + 1))
+        printf '%-16s run=%-10s summarise=%s\n' "$scenario" "${run_id}_$i" "${sum_id}_$i"
     done
 
     echo
     echo "Submitted $# scenarios. Watch with: squeue -u \$USER"
-    echo "A failed run leaves the rest pending on afterok forever: scancel them and resubmit"
-    echo "from the scenario that failed, e.g. $0 hi-only"
+    echo "A failed run does not stop the next one but leaves its summary pending forever:"
+    echo "scancel that summary and resubmit the scenario, e.g. $0 hi-only (it queues behind these runs)"
 }
 
 download() {
@@ -139,7 +145,9 @@ if [[ ${1:-} == --stage ]]; then
     # A job runs a spooled copy of this file, so BASH_SOURCE no longer points into
     # the repo; it starts where it was submitted from, which submit() makes the root
     cd "${SLURM_SUBMIT_DIR:-$(dirname "${BASH_SOURCE[0]}")/..}"
-    export SCENARIO=${3:?--stage needs a stage and a scenario name}
+    # Array task N runs the Nth scenario after the stage; a plain call runs the first
+    arg=$(( ${SLURM_ARRAY_TASK_ID:-1} + 2 ))
+    export SCENARIO=${!arg:?--stage needs a stage and a scenario name}
     activate_env
     case $2 in
         run) stage_run ;;
