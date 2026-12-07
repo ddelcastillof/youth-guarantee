@@ -1,10 +1,7 @@
 """
 Summarise one scenario's SimPaths runs, by seed and run, into:
 - unemployment_18_24.csv: the unemployment rate among 18-24 year olds, by year
-- participant_effects.csv: the effect on participants, person to person. Each person the scenario
-  selected is compared with the same person in the baseline run of the same seed and run, by year,
-  among the people selected so far. Baseline treats no one, so it has no file of its own and must be
-  summarised first.
+- participant_effects.csv: the effect on participants, person to person.
 
 """
 import os
