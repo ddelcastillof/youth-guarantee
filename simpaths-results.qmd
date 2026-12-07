@@ -18,7 +18,7 @@ here::i_am("simpaths-results.qmd")
 
 ```{r data}
 scenarios <- c("baseline", "youth-guarantee", "hi-only", "both-scenarios")
-scenario_files <- \(file) here::here("data/simpaths_output", scenarios, file)
+scenario_files <- \(file, which = scenarios) here::here("data/simpaths_output", which, file)
 
 # One file per scenario, written by src/02_outputs_sum.py
 rates <- scenario_files("unemployment_18_24.csv") |>
@@ -32,6 +32,12 @@ rate_changes <- merge(
   rates[scenario == "baseline", .(seed, run, time, base_rate = unemp_rate)],
   by = c("seed", "run", "time")
 )[, unemp_rate := unemp_rate - base_rate]
+
+# Each participant minus the same person in the baseline run of the same seed and run, so baseline has no file
+participant_effects <- scenario_files("participant_effects.csv", setdiff(scenarios, "baseline")) |>
+  map(fread) |>
+  rbindlist()
+participant_effects[, scenario := factor(scenario, levels = scenarios)]
 
 # The copy of config/<scenario>.yml kept with the results; population, seed and years come from slurm/submit_all.sh
 config <- scenario_files("simpaths_config.yml") |>
@@ -53,6 +59,7 @@ summarise_runs <- function(x, vars) x[, c(
 
 data <- summarise_runs(rates, c("unemp_rate", "n_main", "n_ancillary"))
 effects <- summarise_runs(rate_changes, "unemp_rate")
+participant_data <- summarise_runs(participant_effects, "employed_diff")
 
 # Years in which SimPaths selected anyone for the programme
 programme_years <- range(rates[n_main + n_ancillary > 0, time])
@@ -81,15 +88,12 @@ programme_layer <- annotate(
   ymin = -Inf, ymax = Inf,
   alpha = 0.08
 )
-
-# Effects in percentage points; no fixed accuracy, so neighbouring breaks never share a label
-label_pp <- scales::label_number(scale = 100, suffix = " pp", drop0trailing = TRUE)
 ```
 
 # Run
 
 `r rates[scenario == "baseline", uniqueN(paste(seed, run))]` run(s) per scenario with seed(s) `r paste(unique(rates$seed), collapse = ", ")`, simulated `r min(rates$time)`–`r max(rates$time)`.
-SimPaths selected programme participants in `r programme_years[1]`–`r programme_years[2]`, shaded in the figures.
+SimPaths selected programme participants in `r programme_years[1]`–`r programme_years[2]`, shaded in the unemployment figure.
 Baseline also selects participants but does not treat them.
 
 ```{r scenarios}
@@ -118,27 +122,8 @@ data |>
   coord_cartesian(ylim = c(0.15, 0.27))
 ```
 
-# Change relative to baseline
-
-With a single run, year-to-year changes mix the programme effect with simulation noise.
-
-```{r effects-unemployment}
-#| fig-width: 10
-#| fig-height: 6
-effects |>
-  ggplot() +
-  aes(x = time, y = unemp_rate, ymin = unemp_rate_l, ymax = unemp_rate_u) +
-  programme_layer +
-  geom_hline(yintercept = 0, linetype = "dashed") +
-  labs(title = "Change in unemployment rate, ages 18–24", y = "Difference from baseline
-(percentage points)") +
-  scale_y_continuous(labels = label_pp) +
-  common_layers +
-  coord_cartesian(ylim = c(-0.0125, 0.005))
-```
-
 ```{r rates-table}
-# The numbers behind both figures
+# The numbers behind the figure, with the change from baseline across all 18–24 year olds
 merge(
   data[, .(scenario, Year = time, rate = scales::label_percent(accuracy = 0.1)(unemp_rate))],
   effects[, .(scenario, Year = time, change = scales::label_number(accuracy = 0.1, scale = 100, style_negative = "minus", style_positive = "plus")(unemp_rate))],
@@ -147,6 +132,26 @@ merge(
 )[, cell := fifelse(is.na(change), rate, sprintf("%s (%s pp)", rate, change))] |>
   dcast(Year ~ scenario, value.var = "cell") |>
   knitr::kable(caption = "Unemployment rate, ages 18–24, with the change from baseline in brackets")
+```
+
+# Effect on participants across counterfactuals
+
+Share employed among the people a scenario has selected so far, minus the same people in the baseline run of the same seed and run.
+Baseline treats no one, so that run holds their employment without the programme.
+In the programme years, shaded, SimPaths adds newly eligible people each year, and return-to-work puts them in jobs of 30 hours or more in the year it selects them.
+After `r programme_years[2]` no one new joins, so the line shows whether the effect lasts.
+
+```{r effects-participants}
+#| fig-width: 10
+#| fig-height: 6
+participant_data |>
+  ggplot() +
+  aes(x = time, y = employed_diff, ymin = employed_diff_l, ymax = employed_diff_u) +
+  programme_layer +
+  geom_hline(yintercept = 0, linetype = "dashed") +
+  labs(title = "Change in share employed, programme participants", y = "Difference from the same people in baseline") +
+  scale_y_continuous(labels = scales::label_percent(drop0trailing = TRUE)) +
+  common_layers
 ```
 
 # Participants selected
