@@ -1,7 +1,7 @@
 #!/bin/bash
 #SBATCH --account=none
 #SBATCH --mem=8GB
-#SBATCH --time=2-12:00:00
+#SBATCH --time=3-00:00:00
 #SBATCH --output=logs/%x-%A_%a.out
 #SBATCH --error=logs/%x-%A_%a.err
 #SBATCH --nodes=1
@@ -36,10 +36,10 @@ SCENARIOS=(baseline youth-guarantee hi-only both-scenarios)
 export SIMPATHS_PATH=${SIMPATHS_PATH:-../simpaths-hehta}
 export FIRST_YEAR=2023
 export LAST_YEAR=2033
-export POPULATION=100000
+export POPULATION=50000
 export STARTING_SEED=100
-export RUNS_PER_BATCH=5
-export BATCHES=5
+export RUNS_PER_BATCH=1
+export BATCHES=1
 
 HPC_LOGIN=dd198b@lochan.hpc.gla.ac.uk
 HPC_REPO=/mnt/home/dd198b/src/neets
