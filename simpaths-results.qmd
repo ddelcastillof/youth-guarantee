@@ -107,7 +107,7 @@ config[, .(
 
 # Unemployment rate among 18–24 year olds
 
-Unemployed share of people aged 18–24 whose labour status (`labC4`) is employed or not employed.
+Just as a diagnosis. Unemployed share of people aged 18–24 whose labour status (`labC4`) is employed or not employed.
 
 ```{r levels-unemployment}
 #| fig-width: 10
@@ -136,9 +136,8 @@ merge(
 
 # Effect on participants across counterfactuals
 
-Share employed among the people a scenario has selected so far, minus the same people in the baseline run of the same seed and run.
-Baseline treats no one, so that run holds their employment without the programme.
-In the programme years, shaded, SimPaths adds newly eligible people each year, and return-to-work puts them in jobs of 30 hours or more in the year it selects them.
+The same person in each scenario compared with their baseline (no-intervention) counterfactual.
+In the programme years (shaded), SimPaths adds newly eligible people each year, and return-to-work puts them in jobs of 30 hours or more in the year it selects them.
 After `r programme_years[2]` no one new joins, so the line shows whether the effect lasts.
 
 ```{r effects-participants}
