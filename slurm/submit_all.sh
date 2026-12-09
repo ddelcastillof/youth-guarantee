@@ -117,9 +117,7 @@ submit() {
     done
 
     echo
-    echo "Submitted $# scenarios. Watch with: squeue -u \$USER"
-    echo "A failed run does not stop the next one but leaves its summary pending forever:"
-    echo "scancel that summary and resubmit the scenario, e.g. $0 hi-only (it queues behind these runs)"
+    echo "Submitted $# scenarios."
 }
 
 download() {
