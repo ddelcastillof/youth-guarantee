@@ -114,7 +114,7 @@ submit() {
     queued=$(squeue --noheader --user="$USER" --name=run --format=%F | sort -u | paste -sd: -)
 
     run_id=$(sbatch --parsable ${queued:+--dependency=afterany:$queued} --array="1-$#%1" \
-        -J run --time=5-00:00:00 --mem=64G \
+        -J run --time=3-00:00:00 --mem=64G \
         "$SELF" --stage run "$@")
 
     sum_id=$(sbatch --parsable --array="1-$#" --dependency=aftercorr:"$run_id" \
