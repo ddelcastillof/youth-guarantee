@@ -24,11 +24,17 @@
 #  aftercorr          aftercorr          aftercorr
 #     v                  v                  v
 #  summarise_1(A)     summarise_2(B)     summarise_3(C)
+#     |                  |                  |
+#  aftercorr          aftercorr          aftercorr
+#     v                  v                  v
+#  clean_1(A)         clean_2(B)         clean_3(C)
 #
 # %1 lets one run go at a time, in index order, because runs share $SIMPATHS_PATH.
-# A failed run does not stop the ones after it; only its own summary never starts.
+# A failed run does not stop the ones after it; only its own summary and clean never start.
 # Every summary after baseline's also reads baseline's copied CSVs, so a failed
 # baseline makes them fail too.
+# clean deletes a scenario's run folders from $SIMPATHS_PATH/output once its summary
+# has copied their CSVs out, so the scenarios together stay under the storage quota.
 
 set -euo pipefail
 
@@ -40,8 +46,8 @@ export FIRST_YEAR=2023
 export LAST_YEAR=2033
 export POPULATION=50000
 export STARTING_SEED=100
-export RUNS_PER_BATCH=1
-export BATCHES=20
+export RUNS_PER_BATCH=5
+export BATCHES=10
 
 HPC_LOGIN=dd198b@lochan.hpc.gla.ac.uk
 HPC_REPO=/mnt/home/dd198b/src/neets
@@ -93,6 +99,10 @@ stage_summarise() {
     python3 src/02_outputs_sum.py
 }
 
+stage_clean() {
+    python3 src/03_clean_outputs.py
+}
+
 submit() {
     (( $# )) || set -- "${SCENARIOS[@]}"
 
@@ -100,7 +110,7 @@ submit() {
     mkdir -p logs
 
     # Runs share $SIMPATHS_PATH, so these queue behind any runs left from an earlier call
-    local queued run_id sum_id scenario i=0
+    local queued run_id sum_id clean_id scenario i=0
     queued=$(squeue --noheader --user="$USER" --name=run --format=%F | sort -u | paste -sd: -)
 
     run_id=$(sbatch --parsable ${queued:+--dependency=afterany:$queued} --array="1-$#%1" \
@@ -111,9 +121,15 @@ submit() {
         -J sum --time=01:00:00 --mem=4G \
         "$SELF" --stage summarise "$@")
 
+    # aftercorr: a scenario's SimPaths output is only deleted once its summary succeeded
+    clean_id=$(sbatch --parsable --array="1-$#" --dependency=aftercorr:"$sum_id" \
+        -J clean --time=01:00:00 --mem=1G \
+        "$SELF" --stage clean "$@")
+
     for scenario in "$@"; do
         i=$((i + 1))
-        printf '%-16s run=%-10s summarise=%s\n' "$scenario" "${run_id}_$i" "${sum_id}_$i"
+        printf '%-16s run=%-10s summarise=%-10s clean=%s\n' \
+            "$scenario" "${run_id}_$i" "${sum_id}_$i" "${clean_id}_$i"
     done
 
     echo
@@ -155,7 +171,8 @@ if [[ ${1:-} == --stage ]]; then
     case $2 in
         run) stage_run ;;
         summarise) stage_summarise ;;
-        *) echo "Unknown stage: $2 (expected run or summarise)" >&2; exit 1 ;;
+        clean) stage_clean ;;
+        *) echo "Unknown stage: $2 (expected run, summarise or clean)" >&2; exit 1 ;;
     esac
     exit
 fi
