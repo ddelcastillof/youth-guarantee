@@ -35,3 +35,7 @@ slurm/submit_all_local.sh
 
 # SimPaths Outputs
 data/simpaths_output/*
+
+# CLAUDE
+CLAUDE.md
+.claude
