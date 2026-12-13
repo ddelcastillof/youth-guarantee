@@ -1,7 +1,7 @@
 #!/bin/bash
 #SBATCH --account=none
 #SBATCH --mem=8GB
-#SBATCH --time=3-00:00:00
+#SBATCH --time=7-00:00:00
 #SBATCH --output=logs/%x-%A_%a.out
 #SBATCH --error=logs/%x-%A_%a.err
 #SBATCH --nodes=1
@@ -114,11 +114,11 @@ submit() {
     queued=$(squeue --noheader --user="$USER" --name=run --format=%F | sort -u | paste -sd: -)
 
     run_id=$(sbatch --parsable ${queued:+--dependency=afterany:$queued} --array="1-$#%1" \
-        -J run --time=2-00:00:00 --mem=32G \
+        -J run --time=5-00:00:00 --mem=64G \
         "$SELF" --stage run "$@")
 
     sum_id=$(sbatch --parsable --array="1-$#" --dependency=aftercorr:"$run_id" \
-        -J sum --time=01:00:00 --mem=4G \
+        -J sum --time=01:00:00 --mem=8G \
         "$SELF" --stage summarise "$@")
 
     # aftercorr: a scenario's SimPaths output is only deleted once its summary succeeded
