@@ -1,2 +1,12 @@
 project:
   output-dir: report
+
+number-sections: true
+prefer-html: true
+
+format:
+  html:
+    html-math-method: mathjax
+    code-fold: false
+    code-summary: "Show code"
+    embed-resources: true
