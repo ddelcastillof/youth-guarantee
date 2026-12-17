@@ -1,6 +1,10 @@
 ---
 title: "SimPaths results"
-format: html
+format: 
+  html:
+    include-in-header:
+      text: |
+        <style>img.figure-img.column-screen-inset { justify-self: center; }</style>
 execute:
   echo: false
 ---
@@ -92,9 +96,9 @@ programme_layer <- annotate(
 
 # Run
 
-`r rates[scenario == "baseline", uniqueN(paste(seed, run))]` run(s) per scenario with seed(s) `r paste(unique(rates$seed), collapse = ", ")`, simulated `r min(rates$time)`–`r max(rates$time)`.
-SimPaths selected programme participants in `r programme_years[1]`–`r programme_years[2]`, shaded in the unemployment figure.
-Baseline also selects participants but does not treat them.
+`r rates[scenario == "baseline", uniqueN(paste(seed, run))]` single run(s) per scenario with seed(s) `r paste(unique(rates$seed), collapse = ", ")`, simulated across years `r min(rates$time)`–`r max(rates$time)`. \
+SimPaths selected programme participants in `r programme_years[1]`–`r programme_years[2]`, shaded in the unemployment figure. \
+Baseline also selects participants but does not treat them (intervention modules are turned off).
 
 ```{r scenarios}
 config[, .(
@@ -110,8 +114,12 @@ config[, .(
 Just as a diagnosis. Unemployed share of people aged 18–24 whose labour status (`labC4`) is employed or not employed.
 
 ```{r levels-unemployment}
-#| fig-width: 10
+#| fig-width: 8
 #| fig-height: 6
+#| column: screen-inset
+#| fig-dpi: 96
+#| out-width: 50%
+
 data |>
   ggplot() +
   aes(x = time, y = unemp_rate, ymin = unemp_rate_l, ymax = unemp_rate_u) +
@@ -119,7 +127,7 @@ data |>
   labs(title = "Unemployment rate, ages 18–24", y = "Unemployment rate") +
   scale_y_continuous(labels = scales::label_percent(drop0trailing = TRUE), breaks = scales::breaks_width(0.01)) +
   common_layers +
-  coord_cartesian(ylim = c(0.15, 0.27))
+  coord_cartesian(ylim = c(0.15, 0.29))
 ```
 
 ```{r rates-table}
@@ -141,8 +149,12 @@ In the programme years (shaded), SimPaths adds newly eligible people each year, 
 After `r programme_years[2]` no one new joins, so the line shows whether the effect lasts.
 
 ```{r effects-participants}
-#| fig-width: 10
+#| fig-width: 8
 #| fig-height: 6
+#| column: screen-inset
+#| fig-dpi: 96
+#| out-width: 50%
+
 participant_data |>
   ggplot() +
   aes(x = time, y = employed_diff, ymin = employed_diff_l, ymax = employed_diff_u) +
