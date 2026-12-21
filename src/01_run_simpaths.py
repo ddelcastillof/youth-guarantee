@@ -99,6 +99,7 @@ def main():
                 "-p", str(population),
                 "-n", str(runs_per_batch),
                 "-e", str(last_year),
+                "--bootstrap true",
                 "-P", "none",
             ], cwd=simpaths_path)
 
