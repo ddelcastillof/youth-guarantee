@@ -17,6 +17,9 @@ intervention_args:
   neetMcsShock: false       # mental-health module: no CBT in baseline scenario
   neetMcsShockSize: 0       # no SF-12 MCS points added in this scenario
 
+innovation_args:
+  randomSeedInnov: true
+
 collector_args:
     exportToCSV: true                  # write outputs to CSV files under output/<run>/csv/
     persistPersons: true               # write one row per person per year (large files)
