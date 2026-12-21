@@ -46,8 +46,7 @@ export FIRST_YEAR=2023
 export LAST_YEAR=2033
 export POPULATION=50000
 export STARTING_SEED=100
-export RUNS_PER_BATCH=5
-export BATCHES=10
+export BATCHES=50
 
 HPC_LOGIN=dd198b@lochan.hpc.gla.ac.uk
 HPC_REPO=/mnt/home/dd198b/src/neets

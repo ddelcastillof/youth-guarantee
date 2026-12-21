@@ -48,7 +48,6 @@ def main():
     last_year = env_int("LAST_YEAR")
     population = env_int("POPULATION")
     starting_seed = env_int("STARTING_SEED")
-    runs_per_batch = env_int("RUNS_PER_BATCH")
     batches = env_int("BATCHES")
 
     config_path = REPO_ROOT / "config" / f"{scenario}.yml"
@@ -92,14 +91,14 @@ def main():
 
         for batch in range(1, batches + 1):
             print(f"Running SimPaths simulation, batch {batch} of {batches}", flush=True)
-            batch_seed = starting_seed + (batch - 1) * runs_per_batch
+            batch_seed = starting_seed + batch - 1
             run_java([
                 *common_args,
                 "-r", str(batch_seed),
                 "-p", str(population),
-                "-n", str(runs_per_batch),
+                "-n", "1",
                 "-e", str(last_year),
-                "--bootstrap true",
+                "--bootstrap", "true",
                 "-P", "none",
             ], cwd=simpaths_path)
 
