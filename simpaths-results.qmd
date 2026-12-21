@@ -63,7 +63,7 @@ summarise_runs <- function(x, vars) x[, c(
 
 data <- summarise_runs(rates, c("unemp_rate", "n_main", "n_ancillary"))
 effects <- summarise_runs(rate_changes, "unemp_rate")
-participant_data <- summarise_runs(participant_effects, "employed_diff")
+participant_data <- summarise_runs(participant_effects, c("employed_diff", "mcs_diff"))
 
 # Years in which SimPaths selected anyone for the programme
 programme_years <- range(rates[n_main + n_ancillary > 0, time])
@@ -143,11 +143,11 @@ merge(
 ```
 
 # Effect on participants across counterfactuals
-
 The same person in each scenario compared with their baseline (no-intervention) counterfactual.
 In the programme years (shaded), SimPaths adds newly eligible people each year, and return-to-work puts them in jobs of 30 hours or more in the year it selects them.
 After `r programme_years[2]` no one new joins, so the line shows whether the effect lasts.
 
+## Effect on employment
 ```{r effects-participants}
 #| fig-width: 8
 #| fig-height: 6
@@ -162,6 +162,25 @@ participant_data |>
   geom_hline(yintercept = 0, linetype = "dashed") +
   labs(title = "Change in share employed, programme participants", y = "Difference from the same people in baseline") +
   scale_y_continuous(labels = scales::label_percent(drop0trailing = TRUE)) +
+  common_layers
+```
+
+## Effect on mental health (continuous scale)
+The MCS boost is added once, in the year SimPaths selects a person, so the first-year gap in the scenarios with the boost mostly reflects the boost itself.
+
+```{r effects-participants-mcs}
+#| fig-width: 8
+#| fig-height: 6
+#| column: screen-inset
+#| fig-dpi: 96
+#| out-width: 50%
+
+participant_data |>
+  ggplot() +
+  aes(x = time, y = mcs_diff, ymin = mcs_diff_l, ymax = mcs_diff_u) +
+  programme_layer +
+  geom_hline(yintercept = 0, linetype = "dashed") +
+  labs(title = "Change in mental health score (SF-12 MCS), programme participants", y = "Difference from the same people in baseline (points)") +
   common_layers
 ```
 
