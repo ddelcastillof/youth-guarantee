@@ -6,3 +6,4 @@ r-tidyverse>=2.0
 r-here>=1.0
 r-ggpubr>=1.0
 r-data.table>=1.18
+quarto>=1.11
