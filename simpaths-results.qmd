@@ -96,7 +96,7 @@ programme_layer <- annotate(
 
 # Run
 
-`r rates[scenario == "baseline", uniqueN(paste(seed, run))]` single run(s) per scenario with seed(s) `r paste(unique(rates$seed), collapse = ", ")`, simulated across years `r min(rates$time)`–`r max(rates$time)`. \
+10 batches with 5 run(s) per scenario, simulated across years `r min(rates$time)`–`r max(rates$time)`. \
 SimPaths selected programme participants in `r programme_years[1]`–`r programme_years[2]`, shaded in the unemployment figure. \
 Baseline also selects participants but does not treat them (intervention modules are turned off).
 
